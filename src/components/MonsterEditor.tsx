@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { v4 as uuidv4 } from 'uuid';
 import type { Monster, Stats, ElementType } from '../engine/types';
 import { useGameData } from '../context/GameDataContext';
-import { fileToBase64 } from '../utils';
+import { resizeImage } from '../utils';
 
 interface Props {
   initialMonster?: Monster;
@@ -33,7 +33,8 @@ export default function MonsterEditor({ initialMonster, onSave, onCancel }: Prop
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
       try {
-        const base64 = await fileToBase64(e.target.files[0]);
+        // Resize to max 128x128
+        const base64 = await resizeImage(e.target.files[0], 128, 128);
         setSpriteUrl(base64);
       } catch (err) {
         console.error(err);
