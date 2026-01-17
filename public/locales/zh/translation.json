@@ -1,0 +1,50 @@
+{
+  "app_title": "战斗模拟器",
+  "menu": {
+    "dashboard": "仪表板",
+    "battle": "战斗",
+    "monsters": "怪兽",
+    "skills": "技能",
+    "statuses": "状态"
+  },
+  "common": {
+    "save": "保存",
+    "cancel": "取消",
+    "delete": "删除",
+    "edit": "编辑",
+    "create": "新建"
+  },
+  "status": {
+    "name": "状态名称",
+    "duration": "持续时间(回合)",
+    "effects": "效果列表",
+    "add_effect": "添加效果",
+    "type": "效果类型",
+    "dot_damage": "回合伤害",
+    "stat": "属性",
+    "multiplier": "倍率",
+    "stun_chance": "眩晕概率(0-1)"
+  },
+  "monster": {
+    "name": "名称",
+    "type": "属性",
+    "hp": "生命值",
+    "atk": "攻击力",
+    "def": "防御力",
+    "spd": "速度",
+    "sprite": "图片链接"
+  },
+  "battle": {
+    "setup_title": "战斗设置",
+    "select_p1": "选择玩家1怪兽",
+    "select_p2": "选择玩家2怪兽",
+    "start": "开始战斗",
+    "turn_p1": "玩家1回合",
+    "turn_p2": "玩家2回合",
+    "select_skill": "选择技能",
+    "wins": "获胜！",
+    "return": "返回仪表板",
+    "hp": "生命",
+    "log": "战斗日志"
+  }
+}

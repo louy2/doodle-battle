@@ -1,0 +1,50 @@
+{
+  "app_title": "Battle Simulator",
+  "menu": {
+    "dashboard": "Dashboard",
+    "battle": "Battle",
+    "monsters": "Monsters",
+    "skills": "Skills",
+    "statuses": "Statuses"
+  },
+  "common": {
+    "save": "Save",
+    "cancel": "Cancel",
+    "delete": "Delete",
+    "edit": "Edit",
+    "create": "Create New"
+  },
+  "status": {
+    "name": "Status Name",
+    "duration": "Duration (Turns)",
+    "effects": "Effects",
+    "add_effect": "Add Effect",
+    "type": "Effect Type",
+    "dot_damage": "Turn Damage",
+    "stat": "Stat",
+    "multiplier": "Multiplier",
+    "stun_chance": "Stun Chance (0-1)"
+  },
+  "monster": {
+    "name": "Name",
+    "type": "Type",
+    "hp": "HP",
+    "atk": "Attack",
+    "def": "Defense",
+    "spd": "Speed",
+    "sprite": "Sprite URL"
+  },
+  "battle": {
+    "setup_title": "Battle Setup",
+    "select_p1": "Select Player 1 Monster",
+    "select_p2": "Select Player 2 Monster",
+    "start": "Start Battle",
+    "turn_p1": "Player 1's Turn",
+    "turn_p2": "Player 2's Turn",
+    "select_skill": "Select a Skill",
+    "wins": "Wins!",
+    "return": "Return to Dashboard",
+    "hp": "HP",
+    "log": "Battle Log"
+  }
+}
