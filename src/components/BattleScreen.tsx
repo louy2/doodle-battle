@@ -1,9 +1,12 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { v4 as uuidv4 } from 'uuid';
 import { useGameData } from '../context/GameDataContext';
 import type { Monster, BattleState, BattleAction } from '../engine/types';
 import { resolveRound } from '../engine/battle';
+import BattleUnit from './battle/BattleUnit';
+import BattleControls from './battle/BattleControls';
+import BattleLog from './battle/BattleLog';
 
 // Helper to deep clone
 function clone<T>(obj: T): T {
@@ -25,14 +28,8 @@ export default function BattleScreen() {
   const [pendingP1Action, setPendingP1Action] = useState<BattleAction | null>(null);
   const [currentInputPlayer, setCurrentInputPlayer] = useState<'player1' | 'player2'>('player1');
 
-  const logContainerRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    // Scroll log to bottom
-    if (logContainerRef.current) {
-      logContainerRef.current.scrollTop = logContainerRef.current.scrollHeight;
-    }
-  }, [battleState?.log]);
+  // Animation/Feedback State
+  const [damageValues, setDamageValues] = useState<{p1: number, p2: number}>({p1: 0, p2: 0});
 
   const startBattle = () => {
     const p1Template = data.monsters.find(m => m.id === p1Id);
@@ -52,6 +49,7 @@ export default function BattleScreen() {
     });
     setPendingP1Action(null);
     setCurrentInputPlayer('player1');
+    setDamageValues({ p1: 0, p2: 0 });
     setPhase('battle');
   };
 
@@ -69,9 +67,21 @@ export default function BattleScreen() {
       setCurrentInputPlayer('player2');
     } else {
       // P2 Selected. Resolve Round.
-      if (!pendingP1Action) return; // Should not happen
+      if (!pendingP1Action) {
+        // Fallback safety: if P1 action is missing, reset to P1
+        console.error("Missing P1 Action");
+        setCurrentInputPlayer('player1');
+        return;
+      }
 
+      const oldState = battleState;
       const newState = resolveRound(battleState, pendingP1Action, action);
+
+      // Calculate damage for animations
+      const p1Dmg = Math.max(0, oldState.monsters.player1.stats.hp - newState.monsters.player1.stats.hp);
+      const p2Dmg = Math.max(0, oldState.monsters.player2.stats.hp - newState.monsters.player2.stats.hp);
+
+      setDamageValues({ p1: p1Dmg, p2: p2Dmg });
       setBattleState(newState);
 
       if (newState.phase === 'input') {
@@ -81,34 +91,47 @@ export default function BattleScreen() {
     }
   };
 
+  // --- Render Setup Phase ---
   if (phase === 'setup') {
     return (
-      <div className="bg-white p-6 rounded shadow max-w-lg mx-auto">
-        <h2 className="text-xl font-bold mb-4">{t('battle.setup_title')}</h2>
+      <div className="flex items-center justify-center min-h-[50vh]">
+        <div className="bg-white p-8 rounded-xl shadow-2xl max-w-md w-full border border-gray-100">
+          <h2 className="text-2xl font-bold mb-6 text-center text-gray-800">{t('battle.setup_title', 'Battle Setup')}</h2>
 
-        <div className="mb-4">
-          <label className="block font-bold mb-1">{t('battle.select_p1')}</label>
-          <select className="border p-2 w-full" value={p1Id} onChange={e => setP1Id(e.target.value)}>
-            <option value="">-- Select --</option>
-            {data.monsters.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
-          </select>
+          <div className="space-y-4">
+            <div>
+              <label className="block font-semibold mb-2 text-gray-700">{t('battle.select_p1', 'Player 1 Monster')}</label>
+              <select
+                className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none bg-gray-50"
+                value={p1Id}
+                onChange={e => setP1Id(e.target.value)}
+              >
+                <option value="">-- Select Monster --</option>
+                {data.monsters.map(m => <option key={m.id} value={m.id}>{m.name} ({m.type})</option>)}
+              </select>
+            </div>
+
+            <div>
+              <label className="block font-semibold mb-2 text-gray-700">{t('battle.select_p2', 'Player 2 Monster')}</label>
+              <select
+                className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 outline-none bg-gray-50"
+                value={p2Id}
+                onChange={e => setP2Id(e.target.value)}
+              >
+                <option value="">-- Select Monster --</option>
+                {data.monsters.map(m => <option key={m.id} value={m.id}>{m.name} ({m.type})</option>)}
+              </select>
+            </div>
+
+            <button
+              disabled={!p1Id || !p2Id}
+              onClick={startBattle}
+              className="w-full bg-gradient-to-r from-blue-600 to-red-600 text-white font-bold py-3 rounded-lg shadow-lg hover:shadow-xl transform hover:-translate-y-0.5 transition-all disabled:opacity-50 disabled:cursor-not-allowed mt-4"
+            >
+              {t('battle.start', 'FIGHT!')}
+            </button>
+          </div>
         </div>
-
-        <div className="mb-4">
-          <label className="block font-bold mb-1">{t('battle.select_p2')}</label>
-          <select className="border p-2 w-full" value={p2Id} onChange={e => setP2Id(e.target.value)}>
-            <option value="">-- Select --</option>
-            {data.monsters.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
-          </select>
-        </div>
-
-        <button
-          disabled={!p1Id || !p2Id}
-          onClick={startBattle}
-          className="w-full bg-red-500 text-white p-2 rounded disabled:opacity-50"
-        >
-          {t('battle.start')}
-        </button>
       </div>
     );
   }
@@ -119,90 +142,62 @@ export default function BattleScreen() {
   const isGameOver = battleState.phase.startsWith('victory');
   const winner = battleState.phase === 'victory_p1' ? player1.name : (battleState.phase === 'victory_p2' ? player2.name : '');
 
+  // --- Render Battle Phase ---
   return (
-    <div className="max-w-4xl mx-auto space-y-4">
-      {/* Arena */}
-      <div className="grid grid-cols-2 gap-4 h-64 relative bg-gray-200 rounded p-4 border border-gray-400">
-        {/* P1 (Bottom Left) */}
-        <div className="absolute bottom-4 left-4 flex gap-4 items-end">
-          <div className="text-center">
-             {player1.spriteUrl && <img src={player1.spriteUrl} alt={player1.name} className="w-24 h-24 object-contain" />}
-          </div>
-          <div className="bg-white p-2 rounded border shadow min-w-[120px]">
-            <div className="font-bold">{player1.name}</div>
-            <div className="w-full bg-gray-300 h-2 mt-1 rounded">
-              <div
-                className="bg-green-500 h-full rounded transition-all duration-500"
-                style={{ width: `${(player1.stats.hp / player1.stats.maxHp) * 100}%` }}
-              ></div>
-            </div>
-            <div className="text-xs text-right">{player1.stats.hp}/{player1.stats.maxHp} {t('battle.hp')}</div>
-            <div className="flex gap-1 mt-1">
-              {player1.statuses.map(s => (
-                <span key={s.id} className="text-xs bg-purple-200 px-1 rounded" title={s.name}>{s.name.substring(0,2)}</span>
-              ))}
-            </div>
-          </div>
-        </div>
+    <div className="max-w-5xl mx-auto p-4 flex flex-col gap-6">
 
-        {/* P2 (Top Right) */}
-        <div className="absolute top-4 right-4 flex flex-row-reverse gap-4 items-end">
-          <div className="text-center">
-             {player2.spriteUrl && <img src={player2.spriteUrl} alt={player2.name} className="w-24 h-24 object-contain" />}
-          </div>
-          <div className="bg-white p-2 rounded border shadow min-w-[120px]">
-            <div className="font-bold text-right">{player2.name}</div>
-            <div className="w-full bg-gray-300 h-2 mt-1 rounded">
-              <div
-                className="bg-green-500 h-full rounded transition-all duration-500"
-                style={{ width: `${(player2.stats.hp / player2.stats.maxHp) * 100}%` }}
-              ></div>
-            </div>
-            <div className="text-xs text-left">{player2.stats.hp}/{player2.stats.maxHp} {t('battle.hp')}</div>
-             <div className="flex gap-1 mt-1 justify-end">
-              {player2.statuses.map(s => (
-                <span key={s.id} className="text-xs bg-purple-200 px-1 rounded" title={s.name}>{s.name.substring(0,2)}</span>
-              ))}
-            </div>
-          </div>
-        </div>
+      {/* Header / VS Bar */}
+      <div className="flex justify-between items-center bg-gray-800 text-white px-4 py-2 rounded-lg shadow">
+        <span className="font-bold text-blue-400">P1: {player1.name}</span>
+        <span className="font-mono text-gray-400 text-sm">TURN {battleState.currentTurn}</span>
+        <span className="font-bold text-red-400">P2: {player2.name}</span>
       </div>
 
-      {/* Log */}
-      <div ref={logContainerRef} className="bg-black text-white p-2 h-32 overflow-y-auto rounded text-sm font-mono">
-        <div className="font-bold border-b border-gray-600 mb-2">{t('battle.log')}</div>
-        {battleState.log.map((line, i) => (
-          <div key={i}>{line}</div>
-        ))}
+      {/* Main Arena */}
+      <div className="relative bg-gray-100 rounded-xl shadow-inner border border-gray-300 min-h-[300px] flex items-center justify-around p-8 overflow-hidden">
+         {/* Background Decoration */}
+         <div className="absolute inset-0 opacity-5 pointer-events-none bg-[radial-gradient(circle,_#000_1px,_transparent_1px)] bg-[length:20px_20px]"></div>
+
+         <BattleUnit
+           monster={player1}
+           isPlayer1={true}
+           isActive={currentInputPlayer === 'player1' && !isGameOver}
+           damageTaken={damageValues.p1}
+         />
+
+         <div className="text-4xl font-black text-gray-300 italic select-none">VS</div>
+
+         <BattleUnit
+           monster={player2}
+           isPlayer1={false}
+           isActive={currentInputPlayer === 'player2' && !isGameOver}
+           damageTaken={damageValues.p2}
+         />
       </div>
+
+      {/* Log Area */}
+      <BattleLog logs={battleState.log} />
 
       {/* Controls */}
-      <div className="bg-white p-4 rounded shadow">
+      <div className="mt-auto">
         {isGameOver ? (
-          <div className="text-center">
-            <h2 className="text-2xl font-bold mb-4">{winner} {t('battle.wins')}</h2>
-            <button onClick={() => setPhase('setup')} className="bg-blue-500 text-white px-6 py-2 rounded">
-              {t('battle.return')}
+          <div className="bg-white p-8 rounded-xl shadow-xl text-center border-2 border-yellow-400 animate-fade-in-up">
+            <h2 className="text-4xl font-black text-yellow-600 mb-2">VICTORY!</h2>
+            <p className="text-xl text-gray-700 mb-6">{winner} wins the battle!</p>
+            <button
+              onClick={() => setPhase('setup')}
+              className="bg-blue-500 hover:bg-blue-600 text-white font-bold py-2 px-8 rounded shadow transition-colors"
+            >
+              {t('battle.return', 'Return to Menu')}
             </button>
           </div>
         ) : (
-          <div>
-            <div className="text-center font-bold text-lg mb-2">
-              {currentInputPlayer === 'player1' ? t('battle.turn_p1') : t('battle.turn_p2')}
-            </div>
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
-              {(currentInputPlayer === 'player1' ? player1 : player2).skills.map(skill => (
-                <button
-                  key={skill.id}
-                  onClick={() => handleSkillSelect(skill.id)}
-                  className="border p-2 rounded hover:bg-gray-100 flex flex-col items-center"
-                >
-                  <span className="font-bold">{skill.name}</span>
-                  <span className="text-xs text-gray-500">{skill.type} | Pwr: {skill.power}</span>
-                </button>
-              ))}
-            </div>
-          </div>
+          <BattleControls
+            activeMonster={currentInputPlayer === 'player1' ? player1 : player2}
+            playerName={currentInputPlayer === 'player1' ? 'Player 1' : 'Player 2'}
+            onSkillSelect={handleSkillSelect}
+            disabled={false}
+          />
         )}
       </div>
     </div>
